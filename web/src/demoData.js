@@ -1,0 +1,23 @@
+export const demoData = {
+  year: 2026, generated: '04.12.2026 18:00', group: 'ИКБО-00-24', gender: 'm',
+  year_att: { total: 286, present: 231, absent: 47, excused: 8 },
+  hours_present: 346.5, hours_absent: 83,
+  types: { lk: [109, 142], pr: [122, 144] },
+  months: [[0, 0], [18, 3], [31, 8], [34, 6], [27, 9], [12, 4], [0, 0], [0, 0], [29, 5], [37, 7], [32, 8], [11, 5]],
+  wdays: [['пн', 48, 11], ['вт', 52, 7], ['ср', 39, 14], ['чт', 50, 8], ['пт', 35, 12], ['сб', 7, 3], ['вс', 0, 0]],
+  slots: [['09:00', 62, 18], ['10:40', 71, 15], ['12:40', 54, 12], ['14:20', 31, 8], ['16:20', 13, 2]],
+  first: { name: 'Проектирование и разработка программных систем', at: '10.02 09:00', type: 'ПР' },
+  absent_run: 6, gap_study: 4, present_days: 91, study_days: 112, full_days: 62,
+  subjects: [['Веб-разработка', 4, 29, 30], ['Базы данных', 4, 25, 28], ['Алгоритмы и структуры данных', 3, 23, 27], ['Иностранный язык', 3, 18, 24]],
+  subjects_all: [['Веб-разработка', [3, 4], 54, 58], ['Базы данных', [3, 4], 48, 54], ['Алгоритмы и структуры данных', [2, 3], 42, 51]],
+  spring: { sem: 4, total: 121, present: 101, absent: 17, excused: 3 },
+  autumn: { sem: 5, total: 165, present: 130, absent: 30, excused: 5 },
+  results: [
+    { name: 'Базы данных', grade: 'Отлично', kind: 'Э', score: 5, date: '2026-06-18', late: false },
+    { name: 'Веб-разработка', grade: 'Зачтено', kind: 'ЗАЧ', score: 5, date: '2026-06-24', late: false },
+    { name: 'Алгоритмы', grade: 'Хорошо', kind: 'Э', score: 4, date: '2026-07-02', late: false },
+  ],
+  debts: [], retakes: [], all_time: { total: 514, present: 397, absent: 102, excused: 15 },
+  sems: [{ sem: 1, from: '09.2024' }, { sem: 2, from: '02.2025' }, { sem: 3, from: '09.2025' }, { sem: 4, from: '02.2026' }],
+  exams: [{ sem: 4, total: 5, session: 5, late: 0, noshow: 0 }],
+}

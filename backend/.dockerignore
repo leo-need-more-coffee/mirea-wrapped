@@ -1,0 +1,8 @@
+.git
+node_modules
+dist
+site
+cookie.txt
+code.txt
+login-debug.html
+__pycache__

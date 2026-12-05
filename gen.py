@@ -11,7 +11,9 @@
 import argparse, collections, datetime as dt, json, os, shutil, sys, time, urllib.request
 
 ap = argparse.ArgumentParser(description='Итоги года по Пульсу РТУ МИРЭА')
-ap.add_argument('--cookie', required=True, help='файл со значением куки Pulse.Auth.Cookie (можно с префиксом "Pulse.Auth.Cookie=")')
+ap.add_argument('--cookie', help='файл со значением куки Pulse.Auth.Cookie (можно с префиксом "Pulse.Auth.Cookie=")')
+ap.add_argument('--cookie-env', help='имя переменной окружения с кукой (для серверного режима)')
+ap.add_argument('--json-stdout', action='store_true', help='вернуть рассчитанные данные JSON в stdout, не создавая сайт')
 ap.add_argument('--student', help='id студента (по умолчанию определяется сам)')
 ap.add_argument('--out', default='site', help='папка сайта (туда же положите index.html и fonts/)')
 _t = dt.date.today()
@@ -22,11 +24,19 @@ ap.add_argument('--music', help='папка с mp3 (до 5 штук, «Испо�
 ap.add_argument('--skip', action='append', default=[], help='не считать дисциплину (можно несколько раз), например "Военная кафедра"')
 A = ap.parse_args()
 
-COOKIE = open(A.cookie).read().strip()
+if A.cookie_env:
+    COOKIE = os.environ.get(A.cookie_env, '').strip()
+elif A.cookie:
+    COOKIE = open(A.cookie).read().strip()
+else:
+    ap.error('нужен --cookie или --cookie-env')
+if not COOKIE:
+    ap.error('кука пустая')
 if not COOKIE.startswith('Pulse.Auth.Cookie='):
     COOKIE = 'Pulse.Auth.Cookie=' + COOKIE
 OUT, YEAR = A.out, A.year
-os.makedirs(OUT, exist_ok=True)
+if not A.json_stdout:
+    os.makedirs(OUT, exist_ok=True)
 API = 'https://pulse.mirea.ru/'
 MSK = dt.timezone(dt.timedelta(hours=3))
 NOW = time.time()
@@ -270,10 +280,13 @@ W = {
     'marks_y': {m: ''.join(l[2] for l in yr if loc(l[0]).month == m) for m in range(1, 13) if any(loc(l[0]).month == m for l in yr)},
     'all_time': summ(past), 'exams': exams, 'exam_latest': latest, 'clips': clips,
 }
-open(os.path.join(OUT, 'data.js'), 'w', encoding='utf-8').write('window.W=' + json.dumps(W, ensure_ascii=False) + ';\n')
-here = os.path.dirname(os.path.abspath(__file__))
-for f in ('index.html',):
-    if os.path.abspath(OUT) != here: shutil.copy(os.path.join(here, f), os.path.join(OUT, f))
-if os.path.abspath(OUT) != here:
-    shutil.copytree(os.path.join(here, 'fonts'), os.path.join(OUT, 'fonts'), dirs_exist_ok=True)
-print(f'готово: {OUT}/  ·  {YEAR}: {Yr["present"]} из {Yr["total"]} пар  ·  за всё время: {W["all_time"]["present"]} из {W["all_time"]["total"]}')
+if A.json_stdout:
+    print('WRAPPED_JSON=' + json.dumps(W, ensure_ascii=False, separators=(',', ':')))
+else:
+    open(os.path.join(OUT, 'data.js'), 'w', encoding='utf-8').write('window.W=' + json.dumps(W, ensure_ascii=False) + ';\n')
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f in ('index.html',):
+        if os.path.abspath(OUT) != here: shutil.copy(os.path.join(here, f), os.path.join(OUT, f))
+    if os.path.abspath(OUT) != here:
+        shutil.copytree(os.path.join(here, 'fonts'), os.path.join(OUT, 'fonts'), dirs_exist_ok=True)
+    print(f'готово: {OUT}/  ·  {YEAR}: {Yr["present"]} из {Yr["total"]} пар  ·  за всё время: {W["all_time"]["present"]} из {W["all_time"]["total"]}')

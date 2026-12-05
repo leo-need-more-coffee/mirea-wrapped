@@ -3,3 +3,7 @@ code.txt
 login-debug.html
 site/
 __pycache__/
+node_modules/
+dist/
+.env
+backend/.env
