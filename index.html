@@ -63,6 +63,7 @@ h2,.h2{font:700 clamp(26px,31.3px,38px)/1.02 var(--disp);letter-spacing:-.03em}
 p,.p{font:600 clamp(16px,19.0px,20px)/1.35 var(--body)}
 .mut{color:var(--mut)}
 .small{font:500 13px/1.4 var(--body);color:var(--mut)}
+.fn{font:500 11px/1.4 var(--mono);color:var(--mut);margin-top:14px;max-width:340px}
 .mono{font-family:var(--mono)}
 .ac{color:var(--ac)}.ac2{color:var(--ac2)}
 .gap>*+*{margin-top:16px}
@@ -305,6 +306,9 @@ const closed = R.filter(r => r.grade && !/Не явился|Неуд|Не зач
 const late = closed.filter(r => r.late);
 const skipH = W.hours_absent, yp = pct(Y.present, Y.total);
 const SP = W.spring, AU = W.autumn;
+// дистант: пары с флагом isOnline. «Доехать до универа» на них не нужно, поэтому дни и часы в здании считаем по очным
+const ON = W.online || {total: 0, present: 0, lk: 0}, PDO = W.present_days_off ?? W.present_days, HPO = W.hours_present_off ?? W.hours_present;
+const FN = (txt, d = 2600) => `<p class="fn a" style="--d:${d}ms">* ${txt}</p>`;
 const AT = W.all_time && W.all_time.total ? W.all_time : Y, ap = pct(AT.present, AT.total), MULTI = !!(W.sems && W.sems.length > 1 && W.all_time && W.all_time.total);
 
 /* тип личности по доле посещённых пар за год */
@@ -331,8 +335,9 @@ add({theme: 'ink', dur: 8000, clip: pick('t2', 't0'), html: `
   <h2 class="a" style="--d:100ms">В этом году в твоём расписании стояло</h2>
   <div class="mega a zoom" style="--d:600ms;margin-top:18px">${cnt(Y.total)}</div>
   <h2 class="a" style="--d:900ms">${plural(Y.total, 'пара', 'пары', 'пар')}</h2>
-  <p class="a" style="--d:1500ms;margin-top:22px">Ты ${G('пришёл', 'пришла')} на <span class="hl">${Y.present}</span>. Это ${yp}%.</p>
-  <p class="a mut" style="--d:2000ms;margin-top:10px">${yp < 50 ? `${fmt(skipH)} ${plural(skipH, 'час', 'часа', 'часов')} пар прошли без тебя и ${String(W.hours_present).replace('.', ',')} с тобой. Примерно как сериал против трейлера.` : `${String(W.hours_present).replace('.', ',')} часов ты ${G('провёл', 'провела')} на парах. Это ${Math.round(W.hours_present / 24)} ${plural(Math.round(W.hours_present / 24), 'сутки', 'суток', 'суток')} без перерыва на сон.`}</p>`});
+  <p class="a" style="--d:1500ms;margin-top:22px">Ты ${G('пришёл', 'пришла')} на <span class="hl">${Y.present}</span>. Это ${yp}%${ON.total >= 5 ? '*' : ''}.</p>
+  <p class="a mut" style="--d:2000ms;margin-top:10px">${yp < 50 ? `${fmt(skipH)} ${plural(skipH, 'час', 'часа', 'часов')} пар прошли без тебя и ${String(W.hours_present).replace('.', ',')} с тобой. Примерно как сериал против трейлера.` : `${String(W.hours_present).replace('.', ',')} часов ты ${G('провёл', 'провела')} на парах. Это ${Math.round(W.hours_present / 24)} ${plural(Math.round(W.hours_present / 24), 'сутки', 'суток', 'суток')} без перерыва на сон.`}</p>
+  ${ON.total >= 5 ? FN(`${ON.total} ${plural(ON.total, 'пара', 'пары', 'пар')} из них ${plural(ON.total, 'была', 'были', 'были')} дистанционными, ты отмечен${G('', 'а')} на ${ON.present}. На дистанте отметку ставят не всегда, так что цифра может быть чуть строже правды.`) : ''}`});
 
 { // твой процент: кольцо = все пары за всё время учёбы, рядом отдельно год
   const v = MULTI ? ap : yp, R0 = 130, len = 2 * Math.PI * R0, off = len * (1 - Math.min(v, 100) / 100);
@@ -374,8 +379,8 @@ if (W.first) {
   <div class="big a zoom" style="--d:200ms;font-size:clamp(40px,50px,64px)">${dm(W.first.at.split(' ')[0])}</div>
   <h2 class="a" style="--d:700ms;margin-top:6px">${W.first.at.split(' ')[1]}</h2>
   <p class="a" style="--d:1200ms;margin-top:22px">${firstEver ? 'С неё всё началось' : 'Первая пара года'}: <b class="ac">${esc(W.first.name)}</b>, ${W.first.type === 'ЛК' ? 'лекция' : W.first.type === 'ПР' ? 'практика' : 'занятие'}.</p>
-  <p class="a mut" style="--d:1700ms;margin-top:10px">${+W.first.at.split(' ')[1].split(':')[0] >= 17 ? 'Вечерняя, разумеется. Начинать надо мягко.' : +W.first.at.split(' ')[1].split(':')[0] < 10 ? 'Утренняя. Сильное начало.' : 'Начало положено.'}</p>
-  ${comeback ? `<p class="small a" style="--d:2300ms;margin-top:16px">Охранник на входе: «${G('Молодой человек', 'Девушка')}, вы к кому?»</p>` : ''}`});
+  <p class="a mut" style="--d:1700ms;margin-top:10px">${W.first.online ? 'Дистанционная. Учебный год можно было начать, не вставая с кровати.' : +W.first.at.split(' ')[1].split(':')[0] >= 17 ? 'Вечерняя, разумеется. Начинать надо мягко.' : +W.first.at.split(' ')[1].split(':')[0] < 10 ? 'Утренняя. Сильное начало.' : 'Начало положено.'}</p>
+  ${comeback && !W.first.online ? `<p class="small a" style="--d:2300ms;margin-top:16px">Охранник на входе: «${G('Молодой человек', 'Девушка')}, вы к кому?»</p>` : ''}`});
 }
 
 {
@@ -476,18 +481,19 @@ if (W.types.lk[1] > 5 && W.types.pr[1] > 5) {
     <div class="x a" style="--d:800ms">vs</div>
     <div class="side a pop" style="--d:1100ms"><div class="small">практики</div><div class="big ac2">${pr}%</div><div class="small">${W.types.pr[0]} из ${W.types.pr[1]}</div></div>
   </div>
-  <p class="a" style="--d:1600ms">Учебных дней в году было ${W.study_days}. В универ ты ${G('доехал', 'доехала')} в <span class="hl">${W.present_days}</span>${W.full_days ? `, и ${W.full_days} ${plural(W.full_days, 'раз', 'раза', 'раз')} ${G('отсидел', 'отсидела')} все пары дня до конца` : ''}.</p>
-  ${lk < 20 ? `<p class="small a" style="--d:2200ms;margin-top:12px">Половина лекторов, скорее всего, узнала бы тебя только по фото в ведомости.</p>` : ''}`});
+  <p class="a" style="--d:1600ms">Учебных дней в году было ${W.study_days}. В универ ты ${G('доехал', 'доехала')} в <span class="hl">${PDO}</span>${W.present_days > PDO ? ` (и ещё ${W.present_days - PDO} ${plural(W.present_days - PDO, 'день', 'дня', 'дней')} учил${G('ся', 'ась')} только из дома, по дистанту)` : ''}${W.full_days ? `, и ${W.full_days} ${plural(W.full_days, 'раз', 'раза', 'раз')} ${G('отсидел', 'отсидела')} все пары дня до конца` : ''}.</p>
+  ${lk < 20 ? `<p class="small a" style="--d:2200ms;margin-top:12px">Половина лекторов, скорее всего, узнала бы тебя только по фото в ведомости${ON.lk >= 5 ? '*' : ''}.</p>` : ''}
+  ${ON.lk >= 5 ? FN(`${ON.lk} ${plural(ON.lk, 'лекция', 'лекции', 'лекций')} в этом году ${plural(ON.lk, 'шла', 'шли', 'шли')} дистанционно, там тебя узнали бы разве что по аватарке.`) : ''}`});
 }
 
 if (W.acs && W.acs.days) { // «Мой пропуск»: турникеты
-  const A_ = W.acs, off = Math.max(0, Math.round(A_.hours - W.hours_present));
+  const A_ = W.acs, off = Math.max(0, Math.round(A_.hours - HPO));
   add({theme: 'blue', dur: 9000, html: `
   <div class="kicker a">мой пропуск · турникеты</div>
   <h2 class="a" style="--d:100ms">Турникет пропустил тебя в здание</h2>
   <div class="mega a zoom" style="--d:500ms;margin-top:14px">${cnt(A_.days)}</div>
   <h2 class="a" style="--d:800ms">${plural(A_.days, 'раз', 'раза', 'раз')} за ${W.year} год</h2>
-  <p class="a" style="--d:1400ms;margin-top:20px">Внутри набежало <span class="hl">${fmt(A_.hours)} ${plural(A_.hours, 'час', 'часа', 'часов')}</span>. ${off > 10 ? `Из них на парах по журналу ${String(W.hours_present).replace('.', ',')}. Остальные ${fmt(off)} ушли на коридоры, столовую и очередь в гардероб.` : `Почти всё это время ты ${G('был', 'была')} на парах. Подозрительно образцово.`}</p>
+  <p class="a" style="--d:1400ms;margin-top:20px">Внутри набежало <span class="hl">${fmt(A_.hours)} ${plural(A_.hours, 'час', 'часа', 'часов')}</span>. ${off > 10 ? `Из них на очных парах по журналу ${String(HPO).replace('.', ',')}. Остальные ${fmt(off)} ушли на коридоры, столовую и очередь в гардероб.` : `Почти всё это время ты ${G('был', 'была')} на парах. Подозрительно образцово.`}</p>
   <div class="vs a" style="--d:2000ms;margin-top:18px">
     <div class="side"><div class="small">самый ранний вход</div><div class="big" style="font-size:clamp(30px,36px,44px)">${A_.earliest || '—'}</div></div>
     <div class="x"></div>
@@ -903,7 +909,7 @@ function drawCard(tpl, form) {
       [`% пар за ${W.year} год`, `${yp}%`, ac],
       MULTI ? ['% пар за всё время', `${ap}%`, ac2] : ['пропущено за год', fmt(absent), ac2],
       [`пар за ${W.year}`, `${fmt(Y.present)}/${fmt(Y.total)}`, fg],
-      ['дней в универе', `${W.present_days}/${W.study_days}`, fg],
+      ['дней в универе', `${PDO}/${W.study_days}`, fg],
       MULTI ? ['пар за всё время', `${AT.present}/${AT.total}`, fg] : ['любимый день', bestD ? WDN[bestD[0]] || bestD[0] : '—', fg],
       ['любимая пара', bestS ? bestS[0] : '—', fg],
       closed.length ? ['оценок вне сессии', `${late.length}/${closed.length}`, fg] : ['часов на парах', fmt(W.hours_present), fg],
@@ -950,7 +956,7 @@ function drawCard(tpl, form) {
       item('Пара (посещена)', Y.present, Y.present);
       item('Пара (пропуск)', absent, absent);
       if (S) item(yp < 50 ? 'Час прогула' : 'Час на парах', fmt(yp < 50 ? skipH : W.hours_present).replace(/\s/g, ''), fmt(yp < 50 ? skipH : W.hours_present).replace(/\s/g, ''));
-      item('День в вузе', W.present_days, W.present_days);
+      item('День в вузе', PDO, PDO);
       if (closed.length) { item('Оценка в сессию', closed.length - late.length, closed.length - late.length); item('Оценка вне сессии', late.length, late.length); }
       if (S && W.debts && W.debts.length) item('Долг (в наличии)', W.debts.length, W.debts.length);
       rule('=');

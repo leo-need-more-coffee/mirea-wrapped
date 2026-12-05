@@ -135,7 +135,8 @@ for t in g(terms, 1):
             les = g1(L, 2, 2, default=b'')
             st = s(g1(L, 1, 1, default=b'')).split('|')[-1]
             lessons.append((g1(les, 2, 1, default=0), g1(les, 3, 1, default=0), STATUS.get(st, 'n'),
-                            s(g1(les, 10, 2, default=b'')), name, sem, s(g1(les, 1, default=b''))))
+                            s(g1(les, 10, 2, default=b'')), name, sem, s(g1(les, 1, default=b'')),
+                            bool(g1(les, 7, default=0))))  # поле 7: isOnline, дистанционная пара
 print(file=sys.stderr)
 
 # у сквозных предметов одна и та же пара может прийти в двух семестрах
@@ -182,6 +183,9 @@ for l in yr:
         if run > best: best, best_end = run, l[0]
 alldays = sorted({loc(l[0]).date() for l in yr})
 pdays = sorted({loc(l[0]).date() for l in pres})
+# дни, когда ты был хотя бы на одной очной паре (дистант из дома в «доехал до универа» не считается)
+pdays_off = sorted({loc(l[0]).date() for l in pres if not l[7]})
+online = [l for l in yr if l[7]]
 # самый длинный перерыв считаем в учебных днях (дни, когда в расписании были пары),
 # чтобы каникулы и праздники не засчитывались как прогул
 att = set(pdays); gap_run = []; cur = []; prev = None
@@ -286,7 +290,7 @@ def acs_stats():
     if not days: return None
     days.sort()
     dy = [d for d in days if Y0 <= d[0] < Y1]
-    inside = [l for l in yr if l[2] == 'a' and any(st <= l[0] + 900 and en >= l[1] - 900 for st, en, _ in dy)]
+    inside = [l for l in yr if l[2] == 'a' and not l[7] and any(st <= l[0] + 900 and en >= l[1] - 900 for st, en, _ in dy)]
     longest = max(dy, key=lambda d: d[2]) if dy else None
     early = min(dy, key=lambda d: loc(d[0]).time()) if dy else None
     late_ = max(dy, key=lambda d: loc(d[1]).time()) if dy else None
@@ -307,10 +311,12 @@ W = {
     'months': months, 'slots': [[k, *v] for k, v in slots.items()], 'wdays': [[k, *v] for k, v in wdays.items()],
     'types': {'lk': [types[('ЛК', True)], types[('ЛК', True)] + types[('ЛК', False)]],
               'pr': [types[('ПР', True)], types[('ПР', True)] + types[('ПР', False)]]},
-    'first': first and {'name': first[4], 'at': loc(first[0]).strftime('%d.%m %H:%M'), 'type': first[3]},
+    'first': first and {'name': first[4], 'at': loc(first[0]).strftime('%d.%m %H:%M'), 'type': first[3], 'online': first[7]},
     'absent_run': best, 'gap_study': len(gap_run), 'gap_from': gap_run[0].strftime('%d.%m') if gap_run else None,
     'gap_to': gap_run[-1].strftime('%d.%m') if gap_run else None, 'gap_from_start': bool(gap_run) and gap_run[0] == alldays[0],
-    'present_days': len(pdays), 'study_days': len(alldays), 'full_days': len(full_days),
+    'present_days': len(pdays), 'present_days_off': len(pdays_off),
+    'hours_present_off': round(sum(l[1] - l[0] for l in pres if not l[7]) / 3600, 1),
+    'online': {'total': len(online), 'present': sum(l[2] == 'p' for l in online), 'lk': sum(l[3] == 'ЛК' for l in online)}, 'study_days': len(alldays), 'full_days': len(full_days),
     'subjects': subjects, 'subjects_all': subjects_all, 'sems': sems, 'spring': spring, 'autumn': autumn,
     'results': sorted(res_y, key=lambda r: r['date']), 'debts': debts, 'retakes': retakes,
     'marks_y': {m: ''.join(l[2] for l in yr if loc(l[0]).month == m) for m in range(1, 13) if any(loc(l[0]).month == m for l in yr)},
