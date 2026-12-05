@@ -337,7 +337,7 @@ add({theme: 'ink', dur: 8000, clip: pick('t2', 't0'), html: `
   <h2 class="a" style="--d:900ms">${plural(Y.total, 'пара', 'пары', 'пар')}</h2>
   <p class="a" style="--d:1500ms;margin-top:22px">Ты ${G('пришёл', 'пришла')} на <span class="hl">${Y.present}</span>. Это ${yp}%${ON.total >= 5 ? '*' : ''}.</p>
   <p class="a mut" style="--d:2000ms;margin-top:10px">${yp < 50 ? `${fmt(skipH)} ${plural(skipH, 'час', 'часа', 'часов')} пар прошли без тебя и ${String(W.hours_present).replace('.', ',')} с тобой. Примерно как сериал против трейлера.` : `${String(W.hours_present).replace('.', ',')} часов ты ${G('провёл', 'провела')} на парах. Это ${Math.round(W.hours_present / 24)} ${plural(Math.round(W.hours_present / 24), 'сутки', 'суток', 'суток')} без перерыва на сон.`}</p>
-  ${ON.total >= 5 ? FN(`${ON.total} ${plural(ON.total, 'пара', 'пары', 'пар')} из них ${plural(ON.total, 'была', 'были', 'были')} дистанционными, ты отмечен${G('', 'а')} на ${ON.present}. На дистанте отметку ставят не всегда, так что цифра может быть чуть строже правды.`) : ''}`});
+  ${ON.total >= 5 ? FN(`${ON.total} ${plural(ON.total, 'пара', 'пары', 'пар')} из них ${plural(ON.total, 'была', 'были', 'были')} дистанционными, ты отмечен${G('', 'а')} на ${ON.present}.`) : ''}`});
 
 { // твой процент: кольцо = все пары за всё время учёбы, рядом отдельно год
   const v = MULTI ? ap : yp, R0 = 130, len = 2 * Math.PI * R0, off = len * (1 - Math.min(v, 100) / 100);
