@@ -19,7 +19,8 @@ ap.add_argument('--year', type=int, default=_t.year if _t.month >= 7 else _t.yea
 ap.add_argument('--group', help='группа для плашки (по умолчанию из Пульса; пустая строка — без группы)')
 ap.add_argument('--gender', choices=['m', 'f'], default='m', help='род в текстах: m — «пришёл», f — «пришла»')
 ap.add_argument('--music', help='папка с mp3 (до 5 штук, «Исполнитель - Название.mp3», рядом можно .jpg с тем же именем)')
-ap.add_argument('--skip', action='append', default=[], help='не считать дисциплину (можно несколько раз), например "Военная кафедра"')
+ap.add_argument('--skip', action='append', default=[], help='не считать дисциплину (можно несколько раз), Военная кафедра пропускается и так')
+ap.add_argument('--with-military', action='store_true', help='считать и военную кафедру (по умолчанию её пары не учитываются)')
 A = ap.parse_args()
 
 COOKIE = open(A.cookie).read().strip()
@@ -88,6 +89,7 @@ def call(method, body):
 STUDENT, GROUP = (A.student or '').strip(), A.group
 if not STUDENT or GROUP is None:
     me = call('rtu_tc.rtu_attend.app.UserService/GetMeInfo', b'')
+    if me and not g(me, 1) and g(me, 2): sys.exit('Кука протухла: Пульс просит войти заново. Запусти wrapped.py, он попросит логин и код.')
     hid = s(g1(me, 1, 1, 1, default=b'')) if me else ''
     st = call('rtu_tc.student.api.StudentService/GetStudentsOfHuman', strf(1, hid)) if hid else None
     recs = [(s(g1(r, 1, 2, default=b'')), s(g1(r, 2, 2, default=b'')), s(g1(r, 3, 2, default=b''))) for r in g(st, 1)] if st else []
@@ -123,7 +125,7 @@ for t in g(terms, 1):
                     'teacher': s(g1(r, 7, 1, default=b'')), 'score': g1(r, 3, 1, default=0),
                     'ylab': s(g1(X, 4, 2, default=b'')),
                 })
-        if name in A.skip or not plan:
+        if name in A.skip or (not A.with_military and name.lower().startswith(('военная кафедра', 'военный учебный центр', 'военная подготовка'))) or not plan:
             continue
         req = strf(1, STUDENT) + strf(2, did) + msg(4, strf(1, s(g1(plan, 4, 1))) + strf(2, s(g1(plan, 5, 1))))
         body = call('rtu_tc.attendance.api.AttendanceService/GetStudentAttendancesOfDisciplineInVisitingLog', req)
@@ -166,8 +168,14 @@ types = collections.Counter((l[3], l[2] == 'p') for l in yr)
 
 pres = [l for l in yr if l[2] == 'p']
 first = pres[0] if pres else None
-run = best = 0; best_end = None
+# серии рвём на каникулах: если между соседними учебными днями больше 3 недель,
+# это уже другой семестр, и лето/зимние каникулы не склеивают два прогула в один
+BREAK = 21
+run = best = 0; best_end = None; prev = None
 for l in yr:
+    d = loc(l[0]).date()
+    if prev and (d - prev).days > BREAK: run = 0
+    prev = d
     if l[2] == 'p': run = 0
     else:
         run += 1
@@ -176,8 +184,10 @@ alldays = sorted({loc(l[0]).date() for l in yr})
 pdays = sorted({loc(l[0]).date() for l in pres})
 # самый длинный перерыв считаем в учебных днях (дни, когда в расписании были пары),
 # чтобы каникулы и праздники не засчитывались как прогул
-att = set(pdays); gap_run = []; cur = []
+att = set(pdays); gap_run = []; cur = []; prev = None
 for d in alldays:
+    if prev and (d - prev).days > BREAK: cur = []
+    prev = d
     if d in att: cur = []
     else:
         cur.append(d)
@@ -254,6 +264,42 @@ if A.music and os.path.isdir(A.music):
                 cover = f'clips/t{i}{ext}'; shutil.copy(os.path.join(A.music, base + ext), os.path.join(OUT, cover)); break
         clips[f't{i}'] = {'src': f'clips/t{i}.mp3', 'title': title, 'artist': artist, 'cover': cover}
 
+# «Мой пропуск»: турникеты. Пульс отдаёт по дням первый вход, последний выход и часы внутри;
+# запрашиваем помесячно (большие диапазоны сервер режет). Истории обычно с осени 2024.
+def acs_stats():
+    import struct
+    me = call('rtu_tc.rtu_attend.app.UserService/GetMeInfo', b'')
+    hid = s(g1(me, 1, 1, 1, default=b'')) if me else ''
+    if not hid: return None
+    ts = lambda f, v: msg(f, enc_varint(1 << 3) + enc_varint(v))
+    first_sem = min((l[0] for l in lessons), default=Y0)
+    y, m = loc(first_sem).year, loc(first_sem).month
+    days = []
+    while dt.datetime(y, m, 1, tzinfo=MSK).timestamp() < NOW:
+        a = int(dt.datetime(y, m, 1, tzinfo=MSK).timestamp()); y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+        b = int(dt.datetime(y, m, 1, tzinfo=MSK).timestamp()) - 1
+        r = call('rtu_tc.rtu_attend.humanpass.HumanPassService/GetHumanAcsAttendanceStats', strf(1, hid) + msg(2, ts(1, a) + ts(2, b)) + enc_varint(3 << 3) + enc_varint(1))
+        for d in (g(r, 3) if r else []):
+            st, en = g1(d, 1, 1), g1(d, 2, 1)
+            hv = g1(d, 3)
+            if st and en: days.append((st, en, struct.unpack('<d', hv)[0] if isinstance(hv, bytes) and len(hv) == 8 else (en - st) / 3600))
+    if not days: return None
+    days.sort()
+    dy = [d for d in days if Y0 <= d[0] < Y1]
+    inside = [l for l in yr if l[2] == 'a' and any(st <= l[0] + 900 and en >= l[1] - 900 for st, en, _ in dy)]
+    longest = max(dy, key=lambda d: d[2]) if dy else None
+    early = min(dy, key=lambda d: loc(d[0]).time()) if dy else None
+    late_ = max(dy, key=lambda d: loc(d[1]).time()) if dy else None
+    gset = set(gap_run)
+    return {'days': len(dy), 'hours': round(sum(d[2] for d in dy)), 'inside_skips': len(inside), 'gap_days': sum(loc(d[0]).date() in gset for d in dy),
+            'longest': longest and {'date': loc(longest[0]).strftime('%d.%m'), 'hours': round(longest[2], 1)},
+            'earliest': early and loc(early[0]).strftime('%H:%M'), 'latest': late_ and loc(late_[1]).strftime('%H:%M'),
+            'all_days': len(days), 'all_hours': round(sum(d[2] for d in days)), 'since': loc(days[0][0]).strftime('%m.%Y')}
+
+print('турникеты…')
+try: acs = acs_stats()
+except Exception as e: print(f'  турникеты не получились: {e}', file=sys.stderr); acs = None
+
 W = {
     'year': YEAR, 'generated': dt.datetime.now(MSK).strftime('%d.%m.%Y %H:%M'), 'group': GROUP, 'gender': A.gender,
     'year_att': Yr, 'hours_present': round(sum(l[1] - l[0] for l in pres) / 3600, 1),
@@ -268,7 +314,7 @@ W = {
     'subjects': subjects, 'subjects_all': subjects_all, 'sems': sems, 'spring': spring, 'autumn': autumn,
     'results': sorted(res_y, key=lambda r: r['date']), 'debts': debts, 'retakes': retakes,
     'marks_y': {m: ''.join(l[2] for l in yr if loc(l[0]).month == m) for m in range(1, 13) if any(loc(l[0]).month == m for l in yr)},
-    'all_time': summ(past), 'exams': exams, 'exam_latest': latest, 'clips': clips,
+    'all_time': summ(past), 'acs': acs, 'exams': exams, 'exam_latest': latest, 'clips': clips,
 }
 open(os.path.join(OUT, 'data.js'), 'w', encoding='utf-8').write('window.W=' + json.dumps(W, ensure_ascii=False) + ';\n')
 here = os.path.dirname(os.path.abspath(__file__))

@@ -140,7 +140,8 @@ def cookie_alive(val):
                                  headers={'content-type': 'application/grpc-web+proto', 'x-grpc-web': '1', 'Cookie': 'Pulse.Auth.Cookie=' + val})
     try:
         raw = urllib.request.urlopen(req, timeout=20).read()
-        return len(raw) > 5 and not raw[0] & 0x80
+        # без входа Пульс всё равно отвечает 200, но вместо профиля (поле 1) кладёт ссылку на вход (поле 2)
+        return len(raw) > 5 and not raw[0] & 0x80 and raw[5] == 0x0a
     except Exception:
         return False
 
