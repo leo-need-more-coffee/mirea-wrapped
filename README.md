@@ -6,6 +6,45 @@
 
 Идея: [NikomuYes](https://github.com/NikomuYes).
 
+## Веб-версия на React
+
+Дополнительный интерфейс находится в `web/`: вход через SSO и код из почты,
+настройки года и дисциплин, расширенные сторис, PNG-карточка и «Поделиться».
+Демо доступно без входа. Исходный запуск через `wrapped.py` сохранён.
+
+Для веб-клиента нужен Node.js 22.12+ (или актуальная LTS), для API — Python 3.10+:
+
+```bash
+npm ci
+cp .env.example .env
+python3 backend/app.py
+# В другом терминале:
+npm run dev
+```
+
+Клиент: `http://localhost:4173`, API: `http://127.0.0.1:8080/api`.
+`VITE_API_URL` задаёт API, `VITE_SITE_URL` — адрес для ссылки «Поделиться» и
+подписи карточек (по умолчанию адрес открытого сайта). Сервер принимает
+разрешённые адреса frontend из `ALLOWED_ORIGINS`, перечисленных через запятую.
+
+Production: `npm run build` создаёт `dist/`; `vercel.json` настраивает статический
+деплой. API размещается отдельно за HTTPS reverse proxy, например через
+`docker compose --env-file backend/.env -f backend/compose.yml up --build -d`.
+Для Docker сначала скопируйте `backend/.env.example` в `backend/.env`.
+Веб-сессии находятся в памяти одного процесса и пропадают при перезапуске.
+Пароль и cookie проходят через ваш backend: разворачивайте его только на
+доверенной инфраструктуре. Успешная выдача отчёта удаляет сессию; при ошибке
+сборки доступен повтор до истечения её срока. Отчёты не сохраняются на сервере.
+
+Проверки веб-версии:
+
+```bash
+npm run build
+python3 -m unittest discover -s backend/tests -v
+```
+
+React-адаптация: [Pel1x1/mirea-wrapped-site](https://github.com/Pel1x1/mirea-wrapped-site).
+
 ## Как запустить
 
 Нужен только [Python 3.8+](https://www.python.org/downloads/) (на Windows при установке отметь «Add Python to PATH»). Ничего больше ставить не надо.
