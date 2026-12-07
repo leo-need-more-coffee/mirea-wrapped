@@ -3,7 +3,7 @@
 
     python3 wrapped.py
 
-Спросит логин, пароль и код из почты, соберёт страницу и откроет её в браузере.
+Спросит логин, пароль и код (из почты или МАКС), соберёт страницу и откроет её в браузере.
 Нужен только Python 3.8+, ничего ставить не надо. Пароль никуда не сохраняется;
 кука входа лежит в cookie.txt рядом со скриптом (живёт ~2 недели), чтобы при повторном
 запуске не входить заново. Удалите этот файл, если компьютер чужой.
@@ -74,7 +74,11 @@ def kc_context(page):
         return json.loads('"' + m.group(1) + '"') if m else None
     m = re.search(r'"message":\s*\{[^}]*?"summary":\s*"((?:[^"\\]|\\.)*)"[^}]*?\}', page, re.S)
     mt = re.search(r'"message":\s*\{[^}]*?"type":\s*"(\w+)"', page, re.S)
-    return {'page': field('pageId') or '', 'action': field('loginAction'), 'url': field('url'),
+    def flag(name):
+        m = re.search(r'"%s":\s*(true|false|\d+)' % name, page)
+        return None if not m else (m.group(1) == 'true' if m.group(1) in ('true', 'false') else int(m.group(1)))
+    return {'page': field('pageId') or '', 'action': field('loginAction'), 'url': field('url'), 'flag': flag,
+            'phone': field('maskedPhone') or '',
             'msg': json.loads('"' + m.group(1) + '"') if m else '', 'msgtype': mt.group(1) if mt else '',
             'raw': page}
 
@@ -89,7 +93,7 @@ def login():
 
     r = op.open(LOGIN_URL, timeout=30)
     url, page = r.geturl(), r.read().decode('utf-8', 'replace')
-    sent_pwd = 0; sent_code = 0; restarts = 0
+    sent_pwd = 0; sent_code = 0; restarts = 0; max_polls = 0; max_retries = 0
     for step in range(30):
         if got(): return got()
         k = kc_context(page)
@@ -100,10 +104,34 @@ def login():
             if any(x in msg.lower() for x in ('начните снова', 'истек', 'истёк', 'timed out', 'expired')) and restarts < 2:
                 # сессия входа живёт несколько минут: начинаем заново (придёт новый код)
                 print('Сессия входа истекла, начинаю заново. Придёт новый код.')
-                restarts += 1; sent_pwd = 0; sent_code = 0
+                restarts += 1; sent_pwd = 0; sent_code = 0; max_polls = 0; max_retries = 0
                 r = op.open(LOGIN_URL, timeout=30); url, page = r.geturl(), r.read().decode('utf-8', 'replace')
                 continue
-            if 'max' in pid or 'max-account' in url or 'МАКС' in msg or 'max-account-config' in k['raw'][:20000] and 'skip' in k['raw']:
+            if 'login-max-otp' in pid:
+                # вход с кодом из МАКС: у страницы несколько состояний, см. AGENTS.md
+                fl = k['flag']; action = k['action']
+                if fl('deliveryPending'):
+                    max_polls += 1
+                    if max_polls > 40: sys.exit('МАКС так и не отправил код. Попробуйте позже.')
+                    time.sleep(max(500, fl('deliveryPollAfterMillis') or 1500) / 1000)
+                    data = [('deliveryPoll', 'true')]
+                elif fl('sendFailed'):
+                    max_retries += 1
+                    if max_retries > 2: sys.exit('Не получилось отправить код в МАКС' + (f' ({msg})' if msg else '') + '.')
+                    print('Код в МАКС не отправился, прошу ещё раз.')
+                    data = [('retry', 'true')]
+                elif fl('phoneNotRegistered') or fl('noPhoneNumber') or fl('isEnrollment'):
+                    if not fl('showSkip'):
+                        sys.exit('SSO просит привязать МАКС' + (f' ({msg})' if msg else '') + '. Войдите один раз через браузер на sso.mirea.ru и запустите снова.')
+                    data = [('retry', ''), ('skip', 'true')]
+                else:
+                    if sent_code >= 3: sys.exit('Код трижды не подошёл.')
+                    hint = 'Введите код, который пришёл в МАКС' + (f' на номер {k["phone"]}' if k['phone'] else '') + '. Он живёт несколько минут, вводите сразу.'
+                    if k['msgtype'] == 'error' and msg: hint = msg + ' Введите код ещё раз.'
+                    code = ''.join(ch for ch in code_from_user(hint) if ch.isdigit())[:6]
+                    data = [('code', code), ('login', 'true')]
+                    sent_code += 1
+            elif 'max' in pid or 'max-account' in url or 'max-account-config' in k['raw'][:20000] and 'skip' in k['raw']:
                 action, data = k['action'], [('skip', 'skip')]
             elif any(x in pid for x in ('code', 'otp', 'email')) or 'код' in msg.lower():
                 if sent_code >= 3: sys.exit('Код трижды не подошёл.')
